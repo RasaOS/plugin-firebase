@@ -1,0 +1,52 @@
+# The Firebase bridge sidecar, as an overlay on any kernel compose file (Mode 0).
+#
+#   FIREBASE_BRIDGE_DIR=$PWD KERNEL_TOKEN_FILE=$PWD/kernel-token \
+#   BRIDGE_REPOS='{"my-repo":"/rasa/work/my-repo"}' FIREBASE_DATABASE_EMULATOR_HOST=host.docker.internal:9000 \
+#   docker compose -f <kernel>/assembly/compose.yaml -f deploy/compose.yaml up -d
+#
+# Paths must be absolute: compose resolves a later file's relative paths against the FIRST file's folder.
+# The kernel container is not changed and gets no docker socket. If this service stops, the kernel and its sessions
+# carry on. The service token comes from POST /v1/auth/service-tokens (scopes: commands, whoami, cluster).
+services:
+  firebase-bridge:
+    build:
+      context: "${FIREBASE_BRIDGE_DIR:?set FIREBASE_BRIDGE_DIR to the absolute path of this repo checkout}"
+      dockerfile: Dockerfile
+    image: ${FIREBASE_BRIDGE_IMAGE:-rasa-firebase-bridge:0.4.0}
+    restart: unless-stopped
+    depends_on:
+      kernel:
+        condition: service_healthy
+    environment:
+      KERNEL_URL: ${KERNEL_URL:-http://kernel:3001}
+      KERNEL_TOKEN_FILE: /run/secrets/kernel_token
+      BRIDGE_NODE_ID: ${BRIDGE_NODE_ID:-kernel-bridge}
+      BRIDGE_REPOS: "${BRIDGE_REPOS:?set BRIDGE_REPOS to a JSON object of repo_id to the path as the kernel sees it}"
+      BRIDGE_CLAIM_UNTARGETED: ${BRIDGE_CLAIM_UNTARGETED:-0}
+      BRIDGE_MODE: ${BRIDGE_MODE:-emulator}
+      BRIDGE_PROJECT: ${BRIDGE_PROJECT:-}
+      # emulator mode (the default): set FIREBASE_DATABASE_EMULATOR_HOST and leave the live ones empty.
+      # live mode: add deploy/compose.live.yaml (it mounts the service account) and set BRIDGE_MODE=live and
+      # FIREBASE_DATABASE_URL; leave FIREBASE_DATABASE_EMULATOR_HOST empty.
+      FIREBASE_DATABASE_EMULATOR_HOST: ${FIREBASE_DATABASE_EMULATOR_HOST:-}
+      FIREBASE_DATABASE_URL: ${FIREBASE_DATABASE_URL:-}
+      BRIDGE_DRAIN_S: ${BRIDGE_DRAIN_S:-20}
+    secrets:
+      - kernel_token
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    stop_grace_period: 40s # BRIDGE_DRAIN_S (20) plus the exit; docker's default 10 s would kill a drain
+    healthcheck:
+      # the bridge's own /health: the kernel answers, its token is accepted AND Firebase answers a write
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+secrets:
+  kernel_token:
+    file: "${KERNEL_TOKEN_FILE:?set KERNEL_TOKEN_FILE to a file holding the service token}"

@@ -1,0 +1,22 @@
+{
+  "name": "plugin-firebase",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Firebase plugin for a RasaOS kernel (Element rasa.module.firebase): makes the kernel a node on a Firebase RTDB command bus.",
+  "scripts": {
+    "start": "node src/main.js",
+    "test:unit": "node --test test/translate.test.js test/config.test.js test/status.test.js",
+    "test": "firebase emulators:exec --only database --project demo-bridge \"node --test --test-force-exit --test-concurrency=1 --test-timeout=120000 test/*.test.js\"",
+    "test:e2e:fields": "firebase emulators:exec --only database --project demo-bridge \"node scripts/e2e-fields.mjs\"",
+    "test:e2e": "firebase emulators:exec --only database --project demo-bridge \"node scripts/e2e-real-kernel.mjs\"",
+    "test:e2e:plugin": "node scripts/e2e-plugin.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

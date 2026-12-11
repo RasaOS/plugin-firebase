@@ -1,0 +1,6 @@
+# The bus contract vendored in vendor/bus-contract/index.js: the Command, Claim, Result, Event, node-info, presence and
+# runtime schemas, the path tables and the contract version. Refresh the copy only together with a green `npm test`
+# (the contract test fails when the contract adds a Command field src/fields.js does not classify), then update sha256.
+bus_contract_version=1
+upstream_sha=ff48dbf58e7b55fe63057eca38266fff43184a56
+sha256=864a3ccef1446e12bb4e56cee2180ada97bbd9cf3e3041085a0bb4a7a1f9db5b
