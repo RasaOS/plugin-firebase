@@ -1,0 +1,17 @@
+# Live Firebase, on top of deploy/compose.yaml. The service account comes from a FILE the operator has resolved from the
+# vault reference (never an environment variable, never baked into the image):
+#
+#   BRIDGE_MODE=live FIREBASE_DATABASE_URL=https://<db>.firebaseio.com FIREBASE_SERVICE_ACCOUNT_KEY_FILE=/abs/sa.json \
+#   docker compose -f <kernel>/assembly/compose.yaml -f deploy/compose.yaml -f deploy/compose.live.yaml up -d
+#
+# Pointing the bridge at a real project is your decision; the bridge refuses live mode without a valid key.
+services:
+  firebase-bridge:
+    environment:
+      FIREBASE_SERVICE_ACCOUNT_FILE: /run/secrets/firebase_service_account
+    secrets:
+      - firebase_service_account
+
+secrets:
+  firebase_service_account:
+    file: "${FIREBASE_SERVICE_ACCOUNT_KEY_FILE:?set FIREBASE_SERVICE_ACCOUNT_KEY_FILE to the absolute path of the service account JSON}"

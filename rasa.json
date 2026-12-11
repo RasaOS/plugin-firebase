@@ -1,0 +1,19 @@
+{
+  "$schema": "https://rasa-os.github.io/schema/rasa.schema.v1.json",
+  "contract_version": "1.3.0",
+  "name": "rasa.module.firebase",
+  "version": "0.4.0",
+  "kind": "module",
+  "aliases": ["bridge-firebase"],
+  "description": "The Firebase plugin for a RasaOS kernel: a sidecar container that makes the kernel appear as a node on a Firebase Realtime Database command bus (heartbeat, targeted and untargeted commands, events, results, cancel). All Firebase code lives in this repo; the kernel image has none. Installing the Element delivers the skill and the plugin descriptor; the sidecar itself is started by the operator with deploy/compose.yaml.",
+  "source": {
+    "repo": "https://github.com/RasaOS/plugin-firebase",
+    "branch": "main"
+  },
+  "capabilities": ["firebase.rtdb-bridge", "firebase.bus-node"],
+  "rasa": {
+    "role": "L1-mountable-capability",
+    "shape_pattern": "plugin",
+    "note": "Plugin = kind module with content/plugin.json (kernel-side convention, no canon field). Mode 0: a sidecar container; the kernel gets no docker socket."
+  }
+}

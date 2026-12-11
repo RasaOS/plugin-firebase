@@ -1,0 +1,163 @@
+{
+  "plugin": 1,
+  "name": "rasa.module.firebase",
+  "title": "Firebase bridge",
+  "summary": "Shows this kernel as a node on a Firebase Realtime Database command bus and runs the commands addressed to it. Bring your own Firebase project and service account.",
+  "mode": 0,
+  "mode_note": "A sidecar container. The kernel image carries no Firebase code and gets no docker socket; the operator starts the sidecar.",
+  "sidecar": {
+    "compose": "deploy/compose.yaml",
+    "service": "firebase-bridge",
+    "build": "Dockerfile"
+  },
+  "kernel_access": {
+    "service_token": {
+      "name": "firebase-bridge",
+      "scopes": [
+        "commands",
+        "whoami",
+        "cluster"
+      ],
+      "note": "Mint it as an owner: POST /v1/auth/service-tokens. The bridge acts in that owner's scope. The cluster scope lets it report its status to POST /v1/cluster/connections/{plugin}/status; the kernel accepts that report only from the token named here."
+    }
+  },
+  "environment": [
+    {
+      "name": "FIREBASE_BRIDGE_DIR",
+      "required": true,
+      "description": "Absolute path of this repo's checkout (compose build context)."
+    },
+    {
+      "name": "KERNEL_URL",
+      "required": true,
+      "description": "Gateway base URL as the sidecar sees it (default in compose: http://kernel:3001)."
+    },
+    {
+      "name": "KERNEL_TOKEN_FILE",
+      "required": true,
+      "secret": true,
+      "description": "File holding the service token (a compose secret). KERNEL_TOKEN works too."
+    },
+    {
+      "name": "BRIDGE_NODE_ID",
+      "required": true,
+      "description": "The node id shown on the bus."
+    },
+    {
+      "name": "BRIDGE_REPOS",
+      "required": true,
+      "description": "JSON {repo_id: path as the kernel sees it}."
+    },
+    {
+      "name": "FIREBASE_DATABASE_EMULATOR_HOST",
+      "required": false,
+      "description": "host:port of the RTDB emulator. Needed in BRIDGE_MODE=emulator (the default); must be unset in live mode."
+    },
+    {
+      "name": "BRIDGE_PROJECT",
+      "required": false,
+      "description": "Emulator mode: must be a demo-* project. Live mode: optional, must equal the service account's project."
+    },
+    {
+      "name": "BRIDGE_MODE",
+      "required": false,
+      "description": "emulator (default) or live. Live talks to a real Firebase project and needs FIREBASE_SERVICE_ACCOUNT_FILE and FIREBASE_DATABASE_URL."
+    },
+    {
+      "name": "FIREBASE_SERVICE_ACCOUNT_FILE",
+      "required": false,
+      "secret": true,
+      "description": "Live mode: path of a mounted file holding the service account JSON. The operator resolves the vault reference into this file; the bridge never reads the vault and never takes the key from an environment variable."
+    },
+    {
+      "name": "FIREBASE_DATABASE_URL",
+      "required": false,
+      "description": "Live mode: the Realtime Database URL (https://<db>.firebaseio.com or a regional URL)."
+    },
+    {
+      "name": "BRIDGE_HEALTH_PORT",
+      "required": false,
+      "description": "Port of the bridge's own GET /health (default 8081; 0 turns it off)."
+    },
+    {
+      "name": "BRIDGE_DRAIN_S",
+      "required": false,
+      "description": "Seconds to let turns in flight finish after SIGTERM (default 20)."
+    },
+    {
+      "name": "BRIDGE_CLAIM_UNTARGETED",
+      "required": false,
+      "description": "1: also take untargeted commands for a repo in BRIDGE_REPOS."
+    }
+  ],
+  "health": {
+    "presence": "/nodes/<BRIDGE_NODE_ID>/presence/online",
+    "kernel": "GET /v1/health"
+  },
+  "safety": [
+    "Emulator mode (the default) refuses a non-demo project. Live mode talks to a real Firebase project only when the operator sets BRIDGE_MODE=live and mounts a service account: that is the person's decision.",
+    "If the sidecar stops, the kernel and its sessions are unaffected."
+  ],
+  "cluster": {
+    "provider": "firebase",
+    "status_url": "POST /v1/cluster/connections/rasa.module.firebase/status",
+    "status_every_s": 30,
+    "health_url": "http://firebase-bridge:8081/health",
+    "health_note": "200 only when the kernel answers, its token is accepted and Firebase answers a write; 503 with the reason otherwise.",
+    "capabilities": [
+      "commands.run",
+      "commands.cancel"
+    ],
+    "config_schema": {
+      "type": "object",
+      "required": [
+        "BRIDGE_NODE_ID",
+        "BRIDGE_REPOS"
+      ],
+      "properties": {
+        "BRIDGE_MODE": {
+          "type": "string",
+          "title": "Mode",
+          "description": "emulator (the default) talks to a local Firebase emulator and refuses any project that is not demo-*. live talks to your real Firebase project and needs a service account file and the database URL.",
+          "enum": [
+            "emulator",
+            "live"
+          ],
+          "default": "emulator"
+        },
+        "BRIDGE_NODE_ID": {
+          "type": "string",
+          "title": "Node id",
+          "description": "The id this kernel shows on the bus, for example my-kernel."
+        },
+        "BRIDGE_REPOS": {
+          "type": "string",
+          "title": "Repositories",
+          "description": "JSON object mapping a repo id on the bus to the folder where this kernel sees that repository, for example {\"my-repo\": \"/rasa/work/my-repo\"}."
+        },
+        "FIREBASE_DATABASE_URL": {
+          "type": "string",
+          "title": "Database URL",
+          "description": "Live mode only: your Realtime Database URL, https://<db>.firebaseio.com or a regional URL."
+        },
+        "FIREBASE_SERVICE_ACCOUNT_FILE": {
+          "type": "string",
+          "title": "Service account key",
+          "description": "Live mode only: the service account JSON for your Firebase project (Project settings, Service accounts, Generate new private key). Store the file in the vault; the operator mounts it into the container as a file. The value is never stored here and never read from an environment variable.",
+          "format": "file",
+          "secret": true
+        },
+        "BRIDGE_CLAIM_UNTARGETED": {
+          "type": "string",
+          "title": "Take untargeted commands",
+          "description": "1: also take a command addressed to no node when its repo id is in Repositories. 0 (the default): only commands addressed to this node.",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "default": "0"
+        }
+      }
+    }
+  }
+}
